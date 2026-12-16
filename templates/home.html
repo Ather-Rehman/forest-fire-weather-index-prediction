@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Weather Index Prediction</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#17302b; --muted:#566b65; --bg:#e6ece8; --card:#fff; --line:#c5d1cc; --accent:#c2410c; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:Barlow,system-ui,sans-serif; background:var(--bg); color:var(--ink); padding:32px 16px; }
+  main { max-width:760px; margin:auto; background:var(--card); border-radius:14px; overflow:hidden; box-shadow:0 18px 50px #17302b22; }
+  header { background:var(--ink); color:#fff; padding:28px 32px; }
+  h1 { font:700 2.6rem/1 'Barlow Condensed',sans-serif; }
+  header p { margin-top:8px; color:#c9d8d2; }
+  form, .result { padding:28px 32px; }
+  fieldset { border:0; margin-bottom:24px; }
+  legend { font-weight:600; font-size:1.15rem; margin-bottom:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(190px,1fr)); gap:16px; }
+  label { display:block; font-weight:500; font-size:.95rem; }
+  input, select { width:100%; margin-top:6px; padding:11px 12px; font:inherit; color:var(--ink); background:#fff; border:1.5px solid var(--line); border-radius:8px; transition:border-color .2s, box-shadow .2s; }
+  input:focus, select:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px #c2410c33; }
+  .actions { display:flex; gap:12px; flex-wrap:wrap; }
+  button { font:600 1.05rem Barlow,sans-serif; padding:13px 28px; border-radius:8px; border:1.5px solid var(--accent); cursor:pointer; }
+  button[type=submit] { flex:1; background:var(--accent); color:#fff; }
+  button[type=reset] { background:none; color:var(--accent); }
+  button:hover { filter:brightness(.92); }
+  button:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  button:disabled { opacity:.65; cursor:wait; }
+  .result { border-top:1px solid var(--line); background:#f5f8f6; scroll-margin:16px; }
+  .result h2 { font-size:1.1rem; font-weight:500; }
+  .value { font:700 4rem/1.1 'Barlow Condensed',sans-serif; }
+  .scale { position:relative; display:grid; grid-template-columns:repeat(5,1fr); margin-top:18px; text-align:center; font-size:.8rem; }
+  .scale span { border-top:12px solid var(--c); padding-top:6px; }
+  .pin { position:absolute; top:-7px; width:6px; height:26px; margin-left:-3px; background:var(--ink); border:1px solid #fff; border-radius:3px; left:0; transition:left 1s ease; }
+  @media (max-width:500px) { header, form, .result { padding:22px 18px; } .scale { font-size:.68rem; } }
+  @media (prefers-reduced-motion:reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Fire Weather Index Prediction</h1>
+    <p>Enter the day’s weather and fuel readings to estimate the FWI.</p>
+  </header>
+
+  <form id="fwiForm" action="{{ url_for('predict_datapoint') }}" method="post">
+    {% set groups = [
+      ('Weather', [('Temperature','Temperature (°C)',none,none), ('RH','Relative humidity (%)',0,100), ('Ws','Wind speed (km/h)',0,none), ('Rain','Rain (mm)',0,none)]),
+      ('Fire indices', [('FFMC','Fine Fuel Moisture Code',0,none), ('DMC','Duff Moisture Code',0,none), ('ISI','Initial Spread Index',0,none)])
+    ] %}
+    {% for title, fields in groups %}
+    <fieldset>
+      <legend>{{ title }}</legend>
+      <div class="grid">
+        {% for name, text, low, high in fields %}
+        <label>{{ text }}
+          <input type="number" step="any" name="{{ name }}" value="{{ request.form.get(name, '') }}"
+            {% if low is not none %}min="{{ low }}"{% endif %} {% if high is not none %}max="{{ high }}"{% endif %} required>
+        </label>
+        {% endfor %}
+      </div>
+    </fieldset>
+    {% endfor %}
+
+    <fieldset>
+      <legend>Conditions</legend>
+      <div class="grid">
+        <label>Fire class
+          <select name="Classes" required>
+            <option value="">Choose one</option>
+            <option value="0" {% if request.form.get('Classes') == '0' %}selected{% endif %}>Not fire</option>
+            <option value="1" {% if request.form.get('Classes') == '1' %}selected{% endif %}>Fire</option>
+          </select>
+        </label>
+        <label>Region
+          <select name="Region" required>
+            <option value="">Choose one</option>
+            <option value="0" {% if request.form.get('Region') == '0' %}selected{% endif %}>Bejaia</option>
+            <option value="1" {% if request.form.get('Region') == '1' %}selected{% endif %}>Sidi Bel-Abbes</option>
+          </select>
+        </label>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" id="go">Predict FWI</button>
+      <button type="reset">Reset</button>
+    </div>
+  </form>
+
+  {% if result is defined and result is not none and result|string != '' %}
+  {% set value = (result[0] if result is iterable and result is not string else result)|float %}
+  <section class="result" id="result" data-value="{{ value }}">
+    <h2>Predicted FWI</h2>
+    <p class="value">{{ '%.2f'|format(value) }}</p>
+    <p>Danger level: <strong id="level"></strong></p>
+    <div class="scale" aria-hidden="true">
+      <span style="--c:#3f8f5b">Low</span>
+      <span style="--c:#d9b21f">Moderate</span>
+      <span style="--c:#e8801c">High</span>
+      <span style="--c:#cf3f1d">Very high</span>
+      <span style="--c:#7f1d1d">Extreme</span>
+      <i class="pin" id="pin"></i>
+    </div>
+  </section>
+  {% endif %}
+</main>
+
+<script>
+  const form = document.getElementById('fwiForm');
+  const go = document.getElementById('go');
+  form.addEventListener('submit', () => { go.disabled = true; go.textContent = 'Predicting…'; });
+  // Restore the button when returning with the Back button
+  window.addEventListener('pageshow', () => { go.disabled = false; go.textContent = 'Predict FWI'; });
+  // Reset also clears values restored from the last prediction
+  form.addEventListener('reset', e => {
+    e.preventDefault();
+    form.querySelectorAll('input, select').forEach(el => el.value = '');
+    document.getElementById('result')?.remove();
+  });
+
+  const box = document.getElementById('result');
+  if (box) {
+    const v = Number(box.dataset.value);
+    // EFFIS danger class limits
+    const limits = [0, 5.2, 11.2, 21.3, 38, 60];
+    const names = ['Low', 'Moderate', 'High', 'Very high', 'Extreme'];
+    let i = 0;
+    while (i < 4 && v >= limits[i + 1]) i++;
+    const part = Math.min(Math.max((v - limits[i]) / (limits[i + 1] - limits[i]), 0), 1);
+    document.getElementById('level').textContent = names[i];
+    box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    setTimeout(() => document.getElementById('pin').style.left = (i + part) * 20 + '%', 100);
+  }
+</script>
+</body>
+</html>
