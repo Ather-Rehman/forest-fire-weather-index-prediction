@@ -1,1 +1,36 @@
-<h1>welcome to home page</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fire Weather Index</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; display:grid; place-items:center; padding:24px 16px; font-family:Barlow,system-ui,sans-serif; background:#e6ece8; color:#17302b; }
+  main { width:100%; max-width:760px; background:#fff; border-radius:14px; overflow:hidden; box-shadow:0 18px 50px #17302b22; }
+  header { background:#17302b; color:#fff; padding:56px 32px; }
+  h1 { font:700 clamp(2.4rem,7vw,3.8rem)/1 'Barlow Condensed',sans-serif; }
+  header p { margin-top:14px; max-width:46ch; font-size:1.1rem; line-height:1.5; color:#c9d8d2; }
+  .band { height:12px; background:linear-gradient(90deg,#3f8f5b 20%,#d9b21f 20% 40%,#e8801c 40% 60%,#cf3f1d 60% 80%,#7f1d1d 80%); }
+  .body { padding:32px; }
+  a { display:inline-block; padding:14px 28px; border-radius:8px; background:#c2410c; color:#fff; font-weight:600; font-size:1.05rem; text-decoration:none; transition:background .2s, transform .2s; }
+  a:hover { background:#9a3412; transform:translateY(-2px); }
+  a:focus-visible { outline:3px solid #17302b; outline-offset:3px; }
+  @media (max-width:500px) { header { padding:36px 18px; } .body { padding:22px 18px; } a { display:block; text-align:center; } }
+  @media (prefers-reduced-motion:reduce) { a { transition:none; } a:hover { transform:none; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Welcome to the Fire Weather Index</h1>
+    <p>Estimate the FWI from weather readings and fuel moisture indices.</p>
+  </header>
+  <div class="band" aria-hidden="true"></div>
+  <div class="body">
+    <a href="{{ url_for('predict_datapoint') }}">Go to prediction page</a>
+  </div>
+</main>
+</body>
+</html>
