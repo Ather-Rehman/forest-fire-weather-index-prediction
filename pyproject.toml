@@ -1,2 +1,13 @@
+[project]
+name = "forest-fire-weather-index-prediction"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "flask",
+    "numpy",
+    "pandas",
+    "scikit-learn==1.7.2"
+]
+
 [tool.vercel]
 entrypoint = "application:application"
