@@ -2,7 +2,3 @@ flask
 numpy
 pandas
 scikit-learn==1.7.2
-ipykernel
-streamlit
-seaborn
-gunicorn
